@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>Posts</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        background: #040404;
+      }
+
+      body {
+        margin: 0;
+        background: #040404;
+        color: #e8e8e8;
+        font: 16px/1.7 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      main {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 4rem 1.25rem 6rem;
+      }
+
+      h1 {
+        font-size: 2rem;
+        line-height: 1.2;
+        margin: 0 0 .2rem;
+        letter-spacing: -.02em;
+        color: #fff;
+      }
+
+      .date {
+        margin: 0 0 2.5rem;
+        color: #8a8a8a;
+        font-size: .9rem;
+      }
+
+      .card-group {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+        margin: 0 0 1.5rem;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        min-height: 9rem;
+        padding: 1rem;
+        background: #0d0d0d;
+        border: 1px solid #1f1f1f;
+        border-radius: 10px;
+        transition: border-color .15s ease, transform .15s ease;
+      }
+
+      .card:hover {
+        border-color: #333;
+        transform: translateY(-2px);
+      }
+
+      .card-title {
+        color: #fff;
+        text-decoration: none;
+        font-size: 1.05rem;
+        line-height: 1.35;
+        margin: 0 0 .65rem;
+        overflow-wrap: anywhere;
+      }
+
+      .card-title:hover {
+        color: #7cc4ff;
+      }
+
+      .card-meta {
+        margin: .1rem 0;
+        color: #8a8a8a;
+        font-size: .82rem;
+      }
+
+      .card-author {
+        color: #b8b8b8;
+      }
+
+      .status {
+        margin: 0 0 1rem;
+        color: #8a8a8a;
+        font-size: .9rem;
+      }
+
+      .load-more {
+        display: inline-block;
+        padding: .7rem 1rem;
+        background: #151515;
+        color: #e8e8e8;
+        border: 1px solid #2a2a2a;
+        border-radius: 8px;
+        font: inherit;
+        cursor: pointer;
+      }
+
+      .load-more:hover {
+        border-color: #7cc4ff;
+        color: #fff;
+      }
+
+      .load-more[hidden] {
+        display: none;
+      }
+
+      @media (max-width: 640px) {
+        .card-group {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Posts</h1>
+      <p class="date">Latest first</p>
+
+      <div id="post-grid" class="card-group"></div>
+
+      <p id="status" class="status" role="status" aria-live="polite">Loading posts...</p>
+
+      <button id="load-more" class="load-more" type="button" hidden>Load more</button>
+
+      <noscript>This page needs JavaScript to list posts.</noscript>
+    </main>
+
+    <script>
+      (function () {
+        var apiUrl = 'https://api.github.com/repos/itzdanti/blog/contents/post?ref=main';
+        var rawBase = 'https://raw.githubusercontent.com/itzdanti/blog/main/';
+        var pageSize = 6;
+        var posts = [];
+        var shown = 0;
+        var grid = document.getElementById('post-grid');
+        var status = document.getElementById('status');
+        var loadMore = document.getElementById('load-more');
+
+        function cleanText(value) {
+          return (value || '').replace(/\s+/g, ' ').trim();
+        }
+
+        function cleanAuthor(value) {
+          return cleanText(value).replace(/^By\s+/i, '');
+        }
+
+        function cleanDate(value) {
+          return cleanText(value).replace(/^Posted on:\s*/i, '');
+        }
+
+        function fallbackTitle(name) {
+          return (name || '').replace(/\.html?$/i, '').replace(/[-_]+/g, ' ');
+        }
+
+        function parseTime(value) {
+          var time = Date.parse(value);
+          return Number.isNaN(time) ? 0 : time;
+        }
+
+        function encodedPath(path) {
+          return path.split('/').map(encodeURIComponent).join('/');
+        }
+
+        function fileUrl(item) {
+          return item.download_url || rawBase + encodedPath(item.path);
+        }
+
+        function pageUrl(item) {
+          return encodedPath(item.path);
+        }
+
+        function makeCard(post) {
+          var card = document.createElement('article');
+          card.className = 'card';
+
+          var title = document.createElement('a');
+          title.className = 'card-title';
+          title.href = post.href;
+          title.textContent = post.title;
+          card.appendChild(title);
+
+          var author = document.createElement('p');
+          author.className = 'card-meta card-author';
+          author.textContent = post.author ? 'By ' + post.author : 'Author unavailable';
+          card.appendChild(author);
+
+          var date = document.createElement('p');
+          date.className = 'card-meta card-date';
+          date.textContent = post.date ? 'Posted on: ' + post.date : 'Date unavailable';
+          card.appendChild(date);
+
+          return card;
+        }
+
+        function renderNext() {
+          if (posts.length === 0) {
+            status.textContent = 'No posts found in post/.';
+            loadMore.hidden = true;
+            return;
+          }
+
+          var next = posts.slice(shown, shown + pageSize);
+
+          for (var i = 0; i < next.length; i += 1) {
+            grid.appendChild(makeCard(next[i]));
+          }
+
+          shown += next.length;
+          status.textContent = 'Showing ' + shown + ' of ' + posts.length + ' posts.';
+          loadMore.hidden = shown >= posts.length;
+        }
+
+        async function readPost(item) {
+          var response = await fetch(fileUrl(item));
+
+          if (!response.ok) {
+            throw new Error('Could not load ' + item.name);
+          }
+
+          var html = await response.text();
+          var doc = new DOMParser().parseFromString(html, 'text/html');
+          var titleNode = doc.querySelector('h1');
+          var authorNode = doc.querySelector('.author');
+          var dateNode = doc.querySelector('.date');
+          var title = titleNode ? cleanText(titleNode.textContent) : '';
+          var author = authorNode ? cleanAuthor(authorNode.textContent) : '';
+          var date = dateNode ? cleanDate(dateNode.textContent) : '';
+
+          return {
+            title: title || fallbackTitle(item.name),
+            author: author,
+            date: date,
+            time: parseTime(date),
+            href: pageUrl(item)
+          };
+        }
+
+        async function listPostFiles(url) {
+          var response = await fetch(url, {
+            headers: { Accept: 'application/vnd.github+json' }
+          });
+
+          if (response.status === 404) {
+            return [];
+          }
+
+          if (!response.ok) {
+            throw new Error('Could not load post folder');
+          }
+
+          var items = await response.json();
+
+          if (!Array.isArray(items)) {
+            throw new Error('Unexpected post folder response');
+          }
+
+          var files = [];
+
+          for (var i = 0; i < items.length; i += 1) {
+            var item = items[i];
+
+            if (item.type === 'file' && /\.html?$/i.test(item.name)) {
+              files.push(item);
+            } else if (item.type === 'dir') {
+              var nested = await listPostFiles(item.url);
+              files = files.concat(nested);
+            }
+          }
+
+          return files;
+        }
+
+        async function loadPosts() {
+          try {
+            status.textContent = 'Loading posts...';
+            loadMore.hidden = true;
+
+            var files = await listPostFiles(apiUrl);
+            var results = await Promise.all(files.map(function (item) {
+              return readPost(item).catch(function () {
+                return null;
+              });
+            }));
+
+            posts = results.filter(function (post) {
+              return post !== null;
+            });
+
+            posts.sort(function (a, b) {
+              return b.time - a.time || a.title.localeCompare(b.title);
+            });
+
+            if (posts.length === 0) {
+              status.textContent = files.length > 0
+                ? 'Could not read any post files.'
+                : 'No posts found in post/.';
+              return;
+            }
+
+            renderNext();
+          } catch (error) {
+            status.textContent = 'Could not load posts. Check the repository and try again.';
+          }
+        }
+
+        loadMore.addEventListener('click', renderNext);
+        loadPosts();
+      })();
+    </script>
+  </body>
+</html>
