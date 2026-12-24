@@ -49,6 +49,7 @@
       }
 
       .card {
+        position: relative;
         display: flex;
         flex-direction: column;
         min-height: 9rem;
@@ -71,6 +72,13 @@
         line-height: 1.35;
         margin: 0 0 .65rem;
         overflow-wrap: anywhere;
+      }
+
+      .card-title::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 10px;
       }
 
       .card-title:hover {
@@ -138,6 +146,7 @@
       (function () {
         var apiUrl = 'https://api.github.com/repos/itzdanti/blog/contents/post?ref=main';
         var rawBase = 'https://raw.githubusercontent.com/itzdanti/blog/main/';
+        var postBase = 'https://blog.itzdanti.dev/post/';
         var pageSize = 6;
         var posts = [];
         var shown = 0;
@@ -175,7 +184,8 @@
         }
 
         function pageUrl(item) {
-          return encodedPath(item.path);
+          var relative = item.path.replace(/^post\//, '');
+          return postBase + encodedPath(relative);
         }
 
         function makeCard(post) {
